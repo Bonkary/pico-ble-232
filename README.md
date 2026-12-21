@@ -31,13 +31,12 @@ pip install .
 
 ble232 [NameOfDevice]
     Options:
-        [-b] [--baud]       Set the baud rate of the adapter. (Default: 115200)
-        [-s] [--scan]       List all connectable adapters.
-        [-D] [--default-name] NAME
-                            Set the adapter name to look for when none is given.
+        [-b] [--baud] BAUD              Set the baud rate of the adapter. (Default: 115200)
+        [-s] [--scan]                   List all connectable adapters.
 
-        [-U] [--update]     Update the adapter's program from GitHub, if a newer version is there.
-        [-S] [--settings]   View and change the adapter's settings.
+        [-D] [--default-name] NAME      Set the adapter name to look for when none is given.
+        [-U] [--update]                 Update the adapter's program from GitHub, if a newer version is there.
+        [-S] [--settings]               View and change the adapter's settings.
 ```
 
 ### LED
