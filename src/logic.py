@@ -1,6 +1,5 @@
 from constants import *
 
-
 def set_baud(baud_text: str) -> str:
     """
     Change the speed of the serial link to the PC and return a message saying what
@@ -32,6 +31,24 @@ def handle_control(cmd: str) -> str:
         return set_baud(parts[1])
     return f"ERROR: unknown control command '{cmd}'"
 
+def encode_for_client(data: bytes) -> bytes:
+    """
+    Prepare serial output for the client: double any 0xFF so it isn't taken as a control
+    message.
+
+    Arguments:
+        data - Bytes received from the PC's serial port.
+    """
+    return data.replace(b"\xff", b"\xff\xff")
+
+def encode_control_reply(text: str) -> bytes:
+    """
+    Wrap the answer to a control message for the client.
+
+    Arguments:
+        text - The answer, e.g. "Baud rate set to 9600".
+    """
+    return bytes((IAC, IAC_CONTROL)) + text.encode() + b"\n"
 
 class ClientStream:
     """
@@ -91,23 +108,3 @@ class ClientStream:
             items.append(("data", bytes(out)))
         return items
 
-
-def encode_for_client(data: bytes) -> bytes:
-    """
-    Prepare serial output for the client: double any 0xFF so it isn't taken as a control
-    message.
-
-    Arguments:
-        data - Bytes received from the PC's serial port.
-    """
-    return data.replace(b"\xff", b"\xff\xff")
-
-
-def encode_control_reply(text: str) -> bytes:
-    """
-    Wrap the answer to a control message for the client.
-
-    Arguments:
-        text - The answer, e.g. "Baud rate set to 9600".
-    """
-    return bytes((IAC, IAC_CONTROL)) + text.encode() + b"\n"

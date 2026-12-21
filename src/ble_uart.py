@@ -40,7 +40,6 @@ _UART_RX = (bluetooth.UUID("6E400002-B5A3-F393-E0A9-E50E24DCCA9E"), _FLAG_WRITE 
 def _adv_field(adv_type: int, value: bytes) -> bytes:
     return struct.pack("BB", len(value) + 1, adv_type) + value
 
-
 class BleUart:
     """
     A BLE peripheral that passes bytes both ways.

@@ -226,7 +226,6 @@ def _uuid_bytes(uuid: str) -> bytes:
     """A 128-bit UUID as it appears on the air: little-endian."""
     return bytes.fromhex(uuid.replace("-", ""))[::-1]
 
-
 # ---- the screen and keyboard ---------------------------------------------------
 
 def say(text: str, new_line_first: bool = False):
@@ -239,7 +238,6 @@ def say(text: str, new_line_first: bool = False):
     """
     sys.stdout.buffer.write((("\r\n" if new_line_first else "") + text + "\r\n").encode())
     sys.stdout.flush()
-
 
 def show_output(data: bytes):
     """Write the PC's output to the screen exactly as it came."""
@@ -294,7 +292,6 @@ class RawTerminal:
             self._savedWindows.append((handle, mode.value))
             kernel32.SetConsoleMode(handle, (mode.value | set_bits) & ~clear_bits)
 
-
 _STD_INPUT_HANDLE = -10
 _STD_OUTPUT_HANDLE = -11
 _ENABLE_PROCESSED_INPUT = 0x0001
@@ -304,7 +301,6 @@ _ENABLE_VIRTUAL_TERMINAL_PROCESSING = 0x0004
 _WINDOWS_KEYS = {"H": b"\x1b[A", "P": b"\x1b[B", "M": b"\x1b[C", "K": b"\x1b[D",
                  "G": b"\x1b[H", "O": b"\x1b[F", "S": b"\x1b[3~", "R": b"\x1b[2~",
                  "I": b"\x1b[5~", "Q": b"\x1b[6~"}
-
 
 def start_key_reader(loop: asyncio.AbstractEventLoop, keys: asyncio.Queue):
     """
@@ -347,7 +343,6 @@ def start_key_reader(loop: asyncio.AbstractEventLoop, keys: asyncio.Queue):
     reader = read_windows if os.name == "nt" and sys.stdin.isatty() else read_posix
     threading.Thread(target=reader, daemon=True).start()
 
-
 class QuitFilter:
     """
     Watches the typed bytes for the ways to leave: Ctrl-] anywhere, or ~. at the start of
@@ -383,7 +378,6 @@ class QuitFilter:
             out.append(byte)
             self._atLineStart = byte in (10, 13)
         return bytes(out), False
-
 
 # ---- the link to the Pico ------------------------------------------------------
 
@@ -436,18 +430,15 @@ class Session:
         if not self.closing:
             self.disconnected.set()
 
-
 def encode_keys(data: bytes) -> bytes:
     """Double any 0xFF in typed bytes, so the Pico doesn't take it as a control message."""
     return data.replace(bytes([IAC]), bytes([IAC, IAC]))
-
 
 async def send(link, data: bytes):
     """Send bytes to the Pico in pieces that fit one Bluetooth packet."""
     chunkSize = max(20, link.mtu - 3)
     for start in range(0, len(data), chunkSize):
         await link.write(data[start : start + chunkSize])
-
 
 async def send_control(link, session: Session, text: str) -> str | None:
     """
@@ -459,7 +450,6 @@ async def send_control(link, session: Session, text: str) -> str | None:
         return await asyncio.wait_for(session.controlReplies.get(), CONTROL_REPLY_TIMEOUT_S)
     except asyncio.TimeoutError:
         return None
-
 
 async def connect(name: str, session: Session):
     """
@@ -482,14 +472,12 @@ async def connect(name: str, session: Session):
         raise
     return link
 
-
 async def wait_for_quit_key(keys: asyncio.Queue):
     """Return once Ctrl-], Ctrl-C or the end of input is typed; other keys are ignored."""
     while True:
         data = await keys.get()
         if data is None or QUIT_KEY in data or CTRL_C in data:
             return
-
 
 async def reconnect(name: str, keys: asyncio.Queue):
     """
@@ -518,7 +506,6 @@ async def reconnect(name: str, keys: asyncio.Queue):
                 return None
     finally:
         quitTask.cancel()
-
 
 async def run_session(link, session: Session, args: argparse.Namespace, keys: asyncio.Queue,
                       first: bool) -> int | None:
@@ -587,7 +574,6 @@ async def run_session(link, session: Session, args: argparse.Namespace, keys: as
         except Exception:
             pass
 
-
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Terminal for the PicoBLE-232 Bluetooth serial bridge.")
     parser.add_argument("name", nargs="?", default=DEFAULT_NAME,
@@ -626,7 +612,6 @@ async def main() -> int:
                 say("Stopped.")
                 return 1
             link, session = result
-
 
 if __name__ == "__main__":
     try:

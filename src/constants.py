@@ -17,6 +17,3 @@ UART_BAUD = 115200  # match the other system
 UART = _UART(0, baudrate=UART_BAUD, tx=Pin(16), rx=Pin(17), rxbuf=8192)  # TX = GP16 (pin 21), RX = GP17 (pin 22)
 LED = Pin("LED", Pin.OUT)  # the Pico W's on-board LED: blinks while waiting for a Bluetooth client, lit while one is connected
 LED_BLINK_MS = 500         # how long the LED stays on, then off, while blinking
-
-A_BUTTON = Pin(14, Pin.IN, Pin.PULL_DOWN)
-B_BUTTON = Pin(15, Pin.IN, Pin.PULL_DOWN)
