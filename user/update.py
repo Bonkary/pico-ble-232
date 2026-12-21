@@ -255,15 +255,55 @@ def run_terminal_update(on_progress=print) -> int:
 
 # ---- the Pico --------------------------------------------------------------------
 
-async def send_files(ask, files: list, on_progress=print):
+class ProgressBar:
     """
-    Send files to the Pico and have it swap them in and restart.
+    A progress bar on one line of the screen, redrawn in place:
+        [##############----------------]  47%  12.6 / 26.8 KB
+    Draws nothing when the output isn't a terminal (e.g. redirected to a file).
+    """
+
+    WIDTH = 30      # characters between the brackets
+
+    def __init__(self, total_bytes: int):
+        """
+        Arguments:
+            total_bytes - The amount that 100% stands for.
+        """
+        self._total = max(total_bytes, 1)
+        self._enabled = sys.stdout.isatty()
+        self._drawn = False
+
+    def show(self, done_bytes: int):
+        """
+        Redraw the bar.
+
+        Arguments:
+            done_bytes - How much is done so far.
+        """
+        if not self._enabled:
+            return
+        fraction = min(done_bytes / self._total, 1.0)
+        filled = int(fraction * self.WIDTH)
+        bar = "#" * filled + "-" * (self.WIDTH - filled)
+        sys.stdout.write(f"\r  [{bar}] {fraction:4.0%}  {done_bytes / 1024:.1f} / {self._total / 1024:.1f} KB")
+        sys.stdout.flush()
+        self._drawn = True
+
+    def finish(self):
+        """End the bar's line, so the next message starts on a fresh one."""
+        if self._drawn:
+            sys.stdout.write("\n")
+            sys.stdout.flush()
+            self._drawn = False
+
+async def send_files(ask, files: list):
+    """
+    Send files to the Pico, showing a progress bar, and have it swap them in and restart.
 
     Arguments:
         ask - An async function that sends a control message to the Pico and returns its
               reply (None if it didn't answer).
         files - [(name, contents)] in the order to send them.
-        on_progress - Called with a line of text for each file.
     """
     async def command(text: str) -> str:
         reply = await ask(text)
@@ -273,14 +313,21 @@ async def send_files(ask, files: list, on_progress=print):
             raise UpdateError(f"the Pico said: {reply}")
         return reply
 
-    await command("fbegin")
-    for name, contents in files:
-        on_progress(f"  sending {name} ({len(contents)} bytes)")
-        await command(f"fopen {name}")
-        for start in range(0, len(contents), CHUNK_BYTES):
-            chunk = base64.b64encode(contents[start : start + CHUNK_BYTES]).decode("ascii")
-            await command(f"fdata {chunk}")
-        await command("fclose")
+    progressBar = ProgressBar(sum(len(contents) for _, contents in files))
+    sentBytes = 0
+    try:
+        progressBar.show(0)
+        await command("fbegin")
+        for name, contents in files:
+            await command(f"fopen {name}")
+            for start in range(0, len(contents), CHUNK_BYTES):
+                piece = contents[start : start + CHUNK_BYTES]
+                await command(f"fdata {base64.b64encode(piece).decode('ascii')}")
+                sentBytes += len(piece)
+                progressBar.show(sentBytes)
+            await command("fclose")
+    finally:
+        progressBar.finish()    # also when it fails, so the error starts on its own line
     return await command("commit")
 
 async def run_pico_update(ask, on_progress=print) -> int:
@@ -311,7 +358,7 @@ async def run_pico_update(ask, on_progress=print) -> int:
         on_progress("Downloading the new version...")
         files = _download_folder(PICO_FOLDER, PICO_SKIPPED_FILES)
         on_progress(f"Sending {len(files)} files to the Pico...")
-        reply = await send_files(ask, files, on_progress)
+        reply = await send_files(ask, files)
         on_progress(reply)
         on_progress("Update finished. The Pico is restarting; connect again in a few seconds.")
         return 0
