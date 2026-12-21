@@ -19,6 +19,7 @@ ble232.exe [NameOfDevice] [Options]
 ```
 
 #### Linux/Mac:
+You'll need to reactivate the venv whenever you want to use the adapter, unless you install with something like `pipx` instead.
 ```
 # Create the venv
 python3 -m venv /path/to/venv
