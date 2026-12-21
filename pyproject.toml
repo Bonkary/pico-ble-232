@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ble232"
-version = "0.1.0"
+dynamic = ["version"]   # read from user/VERSION.txt
 description = "Terminal for the PicoBLE-232 Bluetooth serial bridge."
 readme = "README.md"
 requires-python = ">=3.9"
@@ -19,3 +19,6 @@ ble232 = "pico_terminal_ble:cli"
 [tool.setuptools]
 package-dir = { "" = "user" }
 py-modules = ["pico_terminal_ble", "pico_link", "pico_common", "pico_settings", "terminal_config", "update"]
+
+[tool.setuptools.dynamic]
+version = { file = "user/VERSION.txt" }

@@ -19,16 +19,16 @@ ble232.exe [NameOfDevice] [Options]
 ```
 
 #### Linux/Mac:
-You'll need to reactivate the venv whenever you want to use the adapter, unless you install with something like `pipx` instead.
 ```
 # Create the venv
 python3 -m venv /path/to/venv
 source /path/to/venv/bin/activate
 
 # Download package
+cd /path/where/saving/package
 git clone https://github.com/Bonkary/pico-ble-232.git
 cd pico-ble-232
-pip install .
+pip install -e .        # -e allows for easy updating via ble232
 
 ble232 [NameOfDevice]
     Options:
@@ -39,6 +39,7 @@ ble232 [NameOfDevice]
         [-U] [--update]                 Update the adapter's program from GitHub, if a newer version is there.
         [-S] [--settings]               View and change the adapter's settings.
 ```
+*NOTE: You'll need to reactivate the venv whenever you want to use the adapter, unless you install with something like `pipx` instead.*
 
 ### LED
 *Note: The MAX3232 has a red LED on it as well, it is always red when there is power.*

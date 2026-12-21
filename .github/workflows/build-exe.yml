@@ -2,17 +2,31 @@ name: Build Windows EXE
 
 on:
   push:
-    tags: ['v*']          # build when you push a tag like v1.0.0
-  workflow_dispatch:      # also lets you trigger it manually from the Actions tab
+    branches: [main]
+    paths: ['user/VERSION.txt']   # a new terminal version: build it and publish its release
+    tags: ['v*']          # build when you push a tag like v1.0.0 (must match user/VERSION.txt)
+  workflow_dispatch:      # also lets you trigger it manually from the Actions tab (no release)
 
 permissions:
-  contents: write         # needed to attach the exe to a Release
+  contents: write         # needed to create the Release and attach the exe
 
 jobs:
   build:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Read version
+        id: version
+        shell: pwsh
+        run: |
+          $version = (Get-Content user/VERSION.txt -Raw).Trim()
+          "tag=v$version" >> $env:GITHUB_OUTPUT
+          # --update looks for the release tagged v<user/VERSION.txt>, so a pushed tag must match it
+          if ("${{ github.ref_type }}" -eq "tag" -and "${{ github.ref_name }}" -ne "v$version") {
+            Write-Error "Tag ${{ github.ref_name }} does not match user/VERSION.txt ($version)"
+            exit 1
+          }
 
       - uses: actions/setup-python@v5
         with:
@@ -24,9 +38,9 @@ jobs:
           if (Test-Path requirements.txt) { pip install -r requirements.txt }
 
       - name: Build exe
-        run: pyinstaller --onefile --name ble232 user/pico_terminal_ble.py
+        # VERSION.txt goes inside the exe: it is how the exe knows its own version
+        run: pyinstaller --onefile --name ble232 --add-data "user/VERSION.txt;." user/pico_terminal_ble.py
         # add --windowed for GUI apps (hides the console window)
-        # add --add-data "assets;assets" to bundle extra files
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
@@ -34,8 +48,10 @@ jobs:
           name: ble232-windows
           path: dist/ble232.exe
 
-      - name: Attach to GitHub Release
-        if: startsWith(github.ref, 'refs/tags/')
+      - name: Publish GitHub Release
+        if: github.event_name == 'push'
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          target_commitish: ${{ github.sha }}
           files: dist/ble232.exe

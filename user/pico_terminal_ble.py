@@ -16,8 +16,8 @@ Usage:
 
 The name defaults to the one saved with --default-name, or else PicoSerial. --baud makes the Pico change the speed of its serial
 link to the PC (it keeps that speed until it restarts); without it the Pico keeps
-whatever speed it has. --update (-U) compares the Pico's program with the newest one on
-GitHub, installs it over Bluetooth if it is newer, and exits (see update.py).
+whatever speed it has. --update (-U) updates this terminal and then the Pico's program from
+GitHub, wherever GitHub has a newer version, and exits (see update.py).
 --settings (-S) shows the Pico's settings (its name and default baud rate), lets you
 change them, and exits (see pico_settings.py). --scan (-s) lists the adapters nearby that
 are free to connect to, and exits. --default-name (-D) saves the name to look for when
@@ -46,6 +46,8 @@ import terminal_config
 import update
 from pico_common import DEFAULT_NAME, DEVICE_LABEL, MAX_NAME_BYTES, encode_keys
 from pico_link import SCAN_LIST_S, Session, connect, scan_adapters, send, send_control
+
+__version__ = update.terminal_version()     # from user/VERSION.txt, as pyproject.toml reads it
 
 QUIT_KEY = 0x1D                 # Ctrl-]
 CTRL_C = 0x03
@@ -336,7 +338,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("-b", "--baud", type=int,
                         help="baud rate for the Pico's serial link to the PC, e.g. 9600")
     parser.add_argument("-U", "--update", action="store_true",
-                        help="update the Pico's program from GitHub if there is a newer version, then exit")
+                        help="update this terminal and the Pico's program from GitHub where there "
+                             "is a newer version, then exit")
     parser.add_argument("-S", "--settings", action="store_true",
                         help="view and change the Pico's settings (name, default baud rate), then exit")
     parser.add_argument("-s", "--scan", action="store_true",
@@ -363,7 +366,7 @@ def parse_args() -> argparse.Namespace:
 def save_default_name(name: str) -> int:
     """Save the name to look for when none is given. Returns the exit code."""
     try:
-        path = terminal_config.save_config({"default_name": name})
+        path = terminal_config.save_config({"default_name": name}, __version__)
     except terminal_config.ConfigError as e:
         print(f"Default name not saved: {e}")
         return 1
@@ -397,6 +400,10 @@ async def main() -> int:
         return await list_adapters()
     if args.default_name is not None:
         return save_default_name(args.default_name)
+    terminalCode = 0
+    if args.update:
+        terminalCode = update.run_terminal_update()     # needs no Pico, so it goes first
+        print()
 
     print(f"Looking for '{args.name}'...")
     session = Session(show_output)
@@ -409,7 +416,7 @@ async def main() -> int:
         ask = lambda text: send_control(link, session, text)
         try:
             if args.update:
-                return await update.run_update(ask)
+                return max(terminalCode, await update.run_pico_update(ask))
             return await pico_settings.edit_settings(ask)
         finally:
             session.closing = True
@@ -437,6 +444,7 @@ async def main() -> int:
 
 def cli():
     """Entry point for the installed `ble232` command."""
+    update.cleanup_old_exe()
     try:
         sys.exit(asyncio.run(main()))
     except KeyboardInterrupt:   # Ctrl-C while looking for the Pico, before raw mode
