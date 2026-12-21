@@ -12,14 +12,16 @@ Usage:
     python3 pico_terminal_ble.py [name] --update
     python3 pico_terminal_ble.py [name] --settings
     python3 pico_terminal_ble.py --scan
+    python3 pico_terminal_ble.py --default-name NAME
 
-The name defaults to PicoSerial. --baud makes the Pico change the speed of its serial
+The name defaults to the one saved with --default-name, or else PicoSerial. --baud makes the Pico change the speed of its serial
 link to the PC (it keeps that speed until it restarts); without it the Pico keeps
 whatever speed it has. --update (-U) compares the Pico's program with the newest one on
 GitHub, installs it over Bluetooth if it is newer, and exits (see update.py).
 --settings (-S) shows the Pico's settings (its name and default baud rate), lets you
 change them, and exits (see pico_settings.py). --scan (-s) lists the adapters nearby that
-are free to connect to, and exits.
+are free to connect to, and exits. --default-name (-D) saves the name to look for when
+none is given (see terminal_config.py), and exits.
 Needs `pip install bleak`. The Bluetooth side is in pico_link.py.
 
 On connecting it presses Enter once, so the console shows its prompt.
@@ -40,8 +42,9 @@ import sys
 import threading
 
 import pico_settings
+import terminal_config
 import update
-from pico_common import DEFAULT_NAME, DEVICE_LABEL, encode_keys
+from pico_common import DEFAULT_NAME, DEVICE_LABEL, MAX_NAME_BYTES, encode_keys
 from pico_link import SCAN_LIST_S, Session, connect, scan_adapters, send, send_control
 
 QUIT_KEY = 0x1D                 # Ctrl-]
@@ -327,8 +330,9 @@ async def run_session(link, session: Session, args: argparse.Namespace, keys: as
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Terminal for the PicoBLE-232 Bluetooth serial bridge.")
-    parser.add_argument("name", nargs="?", default=DEFAULT_NAME,
-                        help=f"the Pico's Bluetooth name (default {DEFAULT_NAME})")
+    parser.add_argument("name", nargs="?",
+                        help=f"the Pico's Bluetooth name (default: the one saved with --default-name, "
+                             f"else {DEFAULT_NAME})")
     parser.add_argument("-b", "--baud", type=int,
                         help="baud rate for the Pico's serial link to the PC, e.g. 9600")
     parser.add_argument("-U", "--update", action="store_true",
@@ -337,14 +341,34 @@ def parse_args() -> argparse.Namespace:
                         help="view and change the Pico's settings (name, default baud rate), then exit")
     parser.add_argument("-s", "--scan", action="store_true",
                         help="list the adapters nearby that are free to connect to, then exit")
+    parser.add_argument("-D", "--default-name", metavar="NAME",
+                        help="save NAME as the adapter to look for when no name is given, then exit")
     args = parser.parse_args()
     chosen = [flag for flag, used in (("--baud", args.baud is not None), ("--update", args.update),
-                                      ("--settings", args.settings), ("--scan", args.scan)) if used]
+                                      ("--settings", args.settings), ("--scan", args.scan),
+                                      ("--default-name", args.default_name is not None)) if used]
     if len(chosen) > 1:
         parser.error(f"{' and '.join(chosen)} can't be used together")
     if args.baud is not None and args.baud <= 0:
         parser.error("--baud must be a positive number")
+    if args.default_name is not None:
+        if args.name is not None:
+            parser.error("give the name once, after --default-name")
+        if not args.default_name or len(args.default_name.encode()) > MAX_NAME_BYTES:
+            parser.error(f"the name must be 1 to {MAX_NAME_BYTES} characters")
+    if args.name is None:
+        args.name = terminal_config.load_default_name() or DEFAULT_NAME
     return args
+
+def save_default_name(name: str) -> int:
+    """Save the name to look for when none is given. Returns the exit code."""
+    try:
+        path = terminal_config.save_config({"default_name": name})
+    except terminal_config.ConfigError as e:
+        print(f"Default name not saved: {e}")
+        return 1
+    print(f"Saved. The terminal now looks for '{name}' when no name is given ({path}).")
+    return 0
 
 
 async def list_adapters() -> int:
@@ -371,6 +395,8 @@ async def main() -> int:
     args = parse_args()
     if args.scan:
         return await list_adapters()
+    if args.default_name is not None:
+        return save_default_name(args.default_name)
 
     print(f"Looking for '{args.name}'...")
     session = Session(show_output)

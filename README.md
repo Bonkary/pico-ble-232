@@ -10,11 +10,12 @@ Download the `ble232.exe` and run it from the terminal. You can also click it, b
 ```
 ble232.exe [NameOfDevice] [Options]
     Options:
-        [-b] [--baud]       Set the baud rate of the adapter. (Default: 115200)
-        [-s] [--scan]       List all connectable adapters.
+        [-b] [--baud] BAUD              Set the baud rate of the adapter. (Default: 115200)
+        [-s] [--scan]                   List all connectable adapters.
 
-        [-U] [--update]     Update the adapter's program from GitHub, if a newer version is there.
-        [-S] [--settings]   View and change the adapter's settings.
+        [-D] [--default-name] NAME      Set the adapter name to look for when none is given.
+        [-U] [--update]                 Update the adapter's program from GitHub, if a newer version is there.
+        [-S] [--settings]               View and change the adapter's settings.
 ```
 
 #### Linux/Mac:
@@ -32,6 +33,8 @@ ble232 [NameOfDevice]
     Options:
         [-b] [--baud]       Set the baud rate of the adapter. (Default: 115200)
         [-s] [--scan]       List all connectable adapters.
+        [-D] [--default-name] NAME
+                            Set the adapter name to look for when none is given.
 
         [-U] [--update]     Update the adapter's program from GitHub, if a newer version is there.
         [-S] [--settings]   View and change the adapter's settings.

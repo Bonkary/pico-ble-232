@@ -9,7 +9,7 @@ since the Pico reads its settings only when it starts (see the Pico's settings.p
 import asyncio
 import json
 
-MAX_NAME_BYTES = 26     # must match the name check in the Pico's settings.py
+from pico_common import MAX_NAME_BYTES
 
 # What each setting is, in the order they appear in the menu.
 DESCRIPTIONS = {
