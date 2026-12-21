@@ -67,13 +67,15 @@ class BleUart:
         self._connHandle = None
         self._mtu = _DEFAULT_MTU
         self._advData = _adv_field(_ADV_TYPE_FLAGS, b"\x06") + _adv_field(_ADV_TYPE_NAME, name.encode())
-        self._respData = _adv_field(_ADV_TYPE_UUID128_COMPLETE, bytes(_UART_UUID))
+        # MicroPython's UUID supports the buffer protocol (bytes() gives its raw bytes); the
+        # stubs don't say so, hence the ignore.
+        self._respData = _adv_field(_ADV_TYPE_UUID128_COMPLETE, bytes(_UART_UUID))  # pyright: ignore[reportArgumentType]
 
         self._ble.irq(self._irq)
         self._advertise()
 
     def _advertise(self):
-        self._ble.gap_advertise(_ADV_INTERVAL_US, adv_data=self._advData, resp_data=self._respData)
+        self._ble.gap_advertise(_ADV_INTERVAL_US, self._advData, resp_data=self._respData)
 
     def _irq(self, event, data):
         if event == _IRQ_CENTRAL_CONNECT:
@@ -112,7 +114,9 @@ class BleUart:
                 if self._connHandle is None:
                     return False
                 try:
-                    self._ble.gatts_notify(self._connHandle, self._txHandle, chunk)
+                    # Real signature: gatts_notify(conn_handle, value_handle, data=None). The
+                    # stubs leave out conn_handle, hence the ignore.
+                    self._ble.gatts_notify(self._connHandle, self._txHandle, chunk)  # pyright: ignore[reportCallIssue]
                     break
                 except OSError:     # the stack's send queue is full: give it a moment
                     sleep_ms(_NOTIFY_RETRY_MS)
