@@ -16,6 +16,7 @@ GITHUB_REPO = "Bonkary/pico-ble-232"
 GITHUB_BRANCH = "main"
 PICO_FOLDER = "pico"                # the folder in the repository that goes on the Pico
 VERSION_FILE = "VERSION.txt"        # must match VERSION_FILE in the Pico's constants.py
+SKIPPED_FILES = ("settings.json",)  # the Pico's own settings: never replaced by an update
 HTTP_TIMEOUT_S = 15
 CHUNK_BYTES = 240                   # file bytes per fdata message (320 in base64, under the Pico's limit)
 
@@ -57,8 +58,8 @@ def fetch_github_version() -> str:
 
 def list_github_files() -> list:
     """
-    Return [(name, download URL)] for the files in the 'pico' folder on GitHub. Folders
-    and hidden files (such as .micropico) are left out, and VERSION.txt comes last, so the
+    Return [(name, download URL)] for the files in the 'pico' folder on GitHub. Folders,
+    hidden files (such as .micropico) and SKIPPED_FILES are left out, and VERSION.txt comes last, so the
     Pico's version only changes once everything else has arrived.
     """
     url = f"https://api.github.com/repos/{GITHUB_REPO}/contents/{PICO_FOLDER}?ref={GITHUB_BRANCH}"
@@ -67,7 +68,8 @@ def list_github_files() -> list:
     except ValueError:
         raise UpdateError("GitHub sent a file list that could not be read")
     files = [(entry["name"], entry["download_url"]) for entry in entries
-             if entry.get("type") == "file" and not entry["name"].startswith(".")]
+             if entry.get("type") == "file" and not entry["name"].startswith(".")
+             and entry["name"] not in SKIPPED_FILES]
     files.sort(key=lambda file: file[0] == VERSION_FILE)
     if not any(name == VERSION_FILE for name, _ in files):
         raise UpdateError(f"the '{PICO_FOLDER}' folder on GitHub has no {VERSION_FILE}")

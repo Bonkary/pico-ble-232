@@ -26,6 +26,8 @@ _FLAG_NOTIFY = const(0x0010)
 _ADV_TYPE_FLAGS = const(0x01)
 _ADV_TYPE_UUID128_COMPLETE = const(0x07)
 _ADV_TYPE_NAME = const(0x09)
+_ADV_TYPE_MANUFACTURER = const(0xFF)
+_ADV_MAX_BYTES = const(31)      # the most a legacy advertising packet (or scan response) can hold
 _ADV_INTERVAL_US = const(100_000)
 
 _DEFAULT_MTU = const(23)        # what BLE starts with until the client asks for more
@@ -45,7 +47,8 @@ class BleUart:
     A BLE peripheral that passes bytes both ways.
     """
 
-    def __init__(self, name: str, mtu: int = 256, rx_buffer_size: int = 512):
+    def __init__(self, name: str, mtu: int = 256, rx_buffer_size: int = 512,
+                 company_id: int = None, manufacturer_data: bytes = b""):
         """
         Start Bluetooth and begin advertising.
 
@@ -54,6 +57,9 @@ class BleUart:
                     goes in the scan response, so the name has the packet to itself).
             mtu - The largest MTU to agree to if the client asks for a bigger one.
             rx_buffer_size - How many received bytes the stack holds between reads.
+            company_id - With manufacturer_data: the company ID to broadcast them under.
+            manufacturer_data - Bytes to broadcast in the scan response, after the service
+                    UUID, for clients to recognise the device by; at most 9.
         """
         self._ble = bluetooth.BLE()
         self._ble.active(True)
@@ -70,6 +76,11 @@ class BleUart:
         # MicroPython's UUID supports the buffer protocol (bytes() gives its raw bytes); the
         # stubs don't say so, hence the ignore.
         self._respData = _adv_field(_ADV_TYPE_UUID128_COMPLETE, bytes(_UART_UUID))  # pyright: ignore[reportArgumentType]
+        if company_id is not None:
+            self._respData += _adv_field(_ADV_TYPE_MANUFACTURER,
+                                         struct.pack("<H", company_id) + manufacturer_data)
+        if len(self._respData) > _ADV_MAX_BYTES:
+            raise ValueError("manufacturer_data is too long for the scan response")
 
         self._ble.irq(self._irq)
         self._advertise()

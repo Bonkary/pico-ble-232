@@ -18,4 +18,4 @@ ble232 = "pico_terminal_ble:cli"
 
 [tool.setuptools]
 package-dir = { "" = "user" }
-py-modules = ["pico_terminal_ble", "update"]
+py-modules = ["pico_terminal_ble", "pico_link", "pico_common", "pico_settings", "update"]

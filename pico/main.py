@@ -2,6 +2,7 @@ from constants import *
 from logic import *
 from ble_uart import BleUart
 from utime import ticks_ms, ticks_diff, sleep_ms
+from ubinascii import hexlify
 
 def run_ble_server():
     """
@@ -9,8 +10,9 @@ def run_ble_server():
     console: every byte the client sends goes to the PC, and everything the PC prints
     goes back to the client as it arrives. Never returns.
     """
-    bleUart = BleUart(BLE_NAME)
-    print("Advertising as", BLE_NAME)
+    marker = adapter_marker()
+    bleUart = BleUart(BLE_NAME, company_id=MARKER_COMPANY_ID, manufacturer_data=marker)
+    print("Advertising as", BLE_NAME, "with marker", hexlify(marker).decode())
     stream = ClientStream()
     wasConnected = False
     LED.on()

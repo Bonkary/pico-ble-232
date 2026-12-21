@@ -1,6 +1,9 @@
 from constants import *
+import json
 import os
-from machine import Timer, reset
+from settings import load_settings, save_settings
+import struct
+from machine import Timer, reset, unique_id
 from ubinascii import a2b_base64
 
 def set_baud(baud_text: str) -> str:
@@ -30,6 +33,13 @@ def handle_control(cmd: str) -> str:
         cmd - The message, e.g. "baud 9600".
     """
     parts = cmd.split()
+    if parts == ["getsettings"]:
+        return json.dumps(load_settings(DEFAULT_SETTINGS))
+    if parts and parts[0] == "setsettings":
+        return set_settings(cmd[len("setsettings"):].strip())
+    if parts == ["restart"]:
+        restart_soon()
+        return "Restarting"
     if len(parts) == 2 and parts[0] == "baud":
         return set_baud(parts[1])
     if parts == ["version"]:
@@ -37,6 +47,49 @@ def handle_control(cmd: str) -> str:
     if parts and parts[0] in UPDATER_COMMANDS:
         return UPDATER.handle(parts)
     return f"ERROR: unknown control command '{cmd}'"
+
+def set_settings(json_text: str) -> str:
+    """
+    Save new settings to settings.json and return the reply. They take effect when the
+    Pico restarts.
+
+    Arguments:
+        json_text - A JSON object of the settings to change, e.g. '{"baud": 9600}'.
+    """
+    try:
+        newValues = json.loads(json_text)
+    except ValueError:
+        return "ERROR: the settings are not valid JSON"
+    try:
+        save_settings(newValues, DEFAULT_SETTINGS)
+    except ValueError as e:
+        return f"ERROR: {e}"
+    except OSError as e:
+        return f"ERROR: could not save the settings: {e}"
+    return "OK: settings saved"
+
+_restartTimer = None    # kept here so it isn't garbage collected before it fires
+
+def restart_soon():
+    """Restart the Pico a moment from now, once the reply to this command has gone out."""
+    global _restartTimer
+    _restartTimer = Timer(period=RESTART_DELAY_MS, mode=Timer.ONE_SHOT, callback=lambda _: reset())
+
+def adapter_marker() -> bytes:
+    """
+    Return the manufacturer-specific data the Pico broadcasts so the terminal can find it
+    (9 bytes after the 2-byte company ID BleUart adds):
+        MARKER_MAGIC (4)   identifies a PicoBLE-232
+        version (3)        major, minor, patch from VERSION_FILE, 0-255 each
+        unit ID (2)        the last 2 bytes of the chip's serial number, to tell adapters apart
+    """
+    numbers = []
+    for part in (read_version().split(".") + ["0", "0", "0"])[:3]:
+        try:
+            numbers.append(min(max(int(part), 0), 255))
+        except ValueError:
+            numbers.append(0)
+    return MARKER_MAGIC + bytes(numbers) + unique_id()[-2:]
 
 def read_version() -> str:
     """Return the version in VERSION_FILE, or "0" if there is none."""
@@ -64,7 +117,6 @@ class Updater:
         self._file = None       # the open "<name>.new" file
         self._fileName = None   # the name it will get on commit
         self._received = []     # names of the files received completely, in order
-        self._restartTimer = None   # kept here so it isn't garbage collected before it fires
 
     def handle(self, parts: list) -> str:
         """
@@ -131,8 +183,7 @@ class Updater:
             os.rename(name + ".new", name)
         count = len(self._received)
         self._received = []
-        # Restart a moment from now, once this reply has gone out, to run the new files.
-        self._restartTimer = Timer(period=RESTART_DELAY_MS, mode=Timer.ONE_SHOT, callback=lambda _: reset())
+        restart_soon()      # to run the new files
         return f"OK: updated {count} files, restarting"
 
 UPDATER_COMMANDS = ("fbegin", "fopen", "fdata", "fclose", "commit")

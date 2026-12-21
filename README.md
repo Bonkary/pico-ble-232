@@ -5,24 +5,36 @@ Micropython scripts to turn a Pico W and MAX3232 into a BLE Serial Port adapter.
 **!!! DO NOT CONNECT VIA YOUR PC'S BLUETOOTH !!!**  
 **The script will connect to the device itself.**
 
-Windows:
-Download the `ble232.exe` and run it. It will open a terminal for you to interact.
+#### Windows:
+Download the `ble232.exe` and run it from the terminal. You can also click it, but then you lose options.
 ```
-ble232.exe
+ble232.exe [NameOfDevice] [Options]
     Options:
-        [--baud] [-b]       Set the baud rate of the adapter.
-        [--update] [-U]     Update the adapter's program from GitHub, if a newer version is there.
+        [-b] [--baud]       Set the baud rate of the adapter. (Default: 115200)
+        [-s] [--scan]       List all connectable adapters.
+
+        [-U] [--update]     Update the adapter's program from GitHub, if a newer version is there.
+        [-S] [--settings]   View and change the adapter's settings.
 ```
 
-Linux/Mac:
+#### Linux/Mac:
 ```
+# Create the venv
 python3 -m venv /path/to/venv
 source /path/to/venv/bin/activate
-pip install bleak
-python /path/to/pico_terminal_ble.py
+
+# Download package
+git clone https://github.com/Bonkary/pico-ble-232.git
+cd pico-ble-232
+pip install .
+
+ble232 [NameOfDevice]
     Options:
-        [--baud] [-b]       Set the baud rate of the adapter.
-        [--update] [-U]     Update the adapter's program from GitHub, if a newer version is there.
+        [-b] [--baud]       Set the baud rate of the adapter. (Default: 115200)
+        [-s] [--scan]       List all connectable adapters.
+
+        [-U] [--update]     Update the adapter's program from GitHub, if a newer version is there.
+        [-S] [--settings]   View and change the adapter's settings.
 ```
 
 ### LED
