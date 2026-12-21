@@ -24,7 +24,7 @@ jobs:
           if (Test-Path requirements.txt) { pip install -r requirements.txt }
 
       - name: Build exe
-        run: pyinstaller --onefile --name ble232 src/main.py
+        run: pyinstaller --onefile --name ble232 user/pico_terminal_ble.py
         # add --windowed for GUI apps (hides the console window)
         # add --add-data "assets;assets" to bundle extra files
 
