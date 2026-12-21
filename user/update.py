@@ -151,6 +151,9 @@ def _replace_exe(version_text: str, on_progress):
     running one. Windows won't overwrite a running exe but will rename it, so the running
     one becomes "<name>.old" (deleted at the next start) and the new one takes its name.
 
+    Call this last: a one-file PyInstaller exe reads its modules from its own file as they
+    are first imported, so after the swap any new import reads the new exe and fails.
+
     Arguments:
         version_text - The version to install, e.g. "0.2.0"; its release is tagged v0.2.0.
         on_progress - Called with each line of text to show.

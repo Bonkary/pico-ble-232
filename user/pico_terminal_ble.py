@@ -394,16 +394,46 @@ async def list_adapters() -> int:
     print("To connect: ble232 <NAME>")
     return 0
 
+async def with_pico(name: str, action) -> int:
+    """
+    Connect to the Pico, run one job that talks to it with control messages, and
+    disconnect. Returns the job's exit code, or 1 if the Pico wasn't found.
+
+    Arguments:
+        name - The Pico's Bluetooth name.
+        action - An async function taking `ask` (see send_control) and returning an exit code.
+    """
+    print(f"Looking for '{name}'...")
+    session = Session(show_output)
+    link = await connect(name, session)
+    if link is None:
+        print("Not found. Is the Pico in Bluetooth mode and not connected to anything else?")
+        return 1
+    try:
+        return await action(lambda text: send_control(link, session, text))
+    finally:
+        session.closing = True
+        try:
+            await link.close()
+        except Exception:
+            pass
+
 async def main() -> int:
     args = parse_args()
     if args.scan:
         return await list_adapters()
     if args.default_name is not None:
         return save_default_name(args.default_name)
-    terminalCode = 0
+    if args.settings:
+        return await with_pico(args.name, pico_settings.edit_settings)
     if args.update:
-        terminalCode = update.run_terminal_update()     # needs no Pico, so it goes first
+        picoCode = await with_pico(args.name, update.run_pico_update)
         print()
+        # The terminal goes last, even though it needs no Pico: the Windows exe loads its
+        # code from its own file as it goes, so once the new exe has replaced that file this
+        # process must not need anything else from it (doing so crashed with a zlib error).
+        terminalCode = update.run_terminal_update()
+        return max(picoCode, terminalCode)
 
     print(f"Looking for '{args.name}'...")
     session = Session(show_output)
@@ -411,19 +441,6 @@ async def main() -> int:
     if link is None:
         print("Not found. Is the Pico in Bluetooth mode and not connected to anything else?")
         return 1
-
-    if args.update or args.settings:
-        ask = lambda text: send_control(link, session, text)
-        try:
-            if args.update:
-                return max(terminalCode, await update.run_pico_update(ask))
-            return await pico_settings.edit_settings(ask)
-        finally:
-            session.closing = True
-            try:
-                await link.close()
-            except Exception:
-                pass
 
     keys = asyncio.Queue()
     with RawTerminal():
