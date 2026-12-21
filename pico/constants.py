@@ -10,6 +10,8 @@ BLE_NAME = "PicoSerial" # the Bluetooth name to connect to; 26 characters at mos
 #   0xFF 'C' text \n   a control message, e.g. "baud 9600"; the Pico replies the same way
 IAC = 0xFF
 IAC_CONTROL = 0x43          # 'C'
+VERSION_FILE = "VERSION.txt"    # the installed version, for --update in the terminal
+RESTART_DELAY_MS = 500          # after an update, wait this long (to send the reply) before restarting
 STREAM_BATCH_MS = 3         # wait this long after serial data arrives, to send more of it per packet
 
 ### HARDWARE ###

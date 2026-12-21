@@ -9,10 +9,13 @@ passwords, and full-screen programs all work as they would there.
 
 Usage:
     python3 pico_terminal_ble.py [name] [--baud RATE]
+    python3 pico_terminal_ble.py [name] --update
 
 The name defaults to PicoSerial. --baud makes the Pico change the speed of its serial
 link to the PC (it keeps that speed until it restarts); without it the Pico keeps
-whatever speed it has. Needs `pip install bleak`.
+whatever speed it has. --update (-U) compares the Pico's program with the newest one on
+GitHub, installs it over Bluetooth if it is newer, and exits (see update.py).
+Needs `pip install bleak`.
 
 On connecting it presses Enter once, so the console shows its prompt.
 To leave, press Ctrl-] (or type ~. at the start of a line, as in ssh); Ctrl-C and
@@ -41,6 +44,8 @@ import sys
 import threading
 
 from bleak import BleakClient, BleakScanner
+
+import update
 
 DEFAULT_NAME = "PicoSerial"     # must match BLE_NAME in the Pico's constants.py
 RX_UUID = "6e400002-b5a3-f393-e0a9-e50e24dcca9e"   # we write keystrokes here
@@ -580,7 +585,11 @@ def parse_args() -> argparse.Namespace:
                         help=f"the Pico's Bluetooth name (default {DEFAULT_NAME})")
     parser.add_argument("-b", "--baud", type=int,
                         help="baud rate for the Pico's serial link to the PC, e.g. 9600")
+    parser.add_argument("-U", "--update", action="store_true",
+                        help="update the Pico's program from GitHub if there is a newer version, then exit")
     args = parser.parse_args()
+    if args.update and args.baud is not None:
+        parser.error("--update and --baud can't be used together")
     if args.baud is not None and args.baud <= 0:
         parser.error("--baud must be a positive number")
     return args
@@ -595,6 +604,16 @@ async def main() -> int:
     if link is None:
         print("Not found. Is the Pico in Bluetooth mode and not connected to anything else?")
         return 1
+
+    if args.update:
+        try:
+            return await update.run_update(lambda text: send_control(link, session, text))
+        finally:
+            session.closing = True
+            try:
+                await link.close()
+            except Exception:
+                pass
 
     keys = asyncio.Queue()
     with RawTerminal():
@@ -613,9 +632,13 @@ async def main() -> int:
                 return 1
             link, session = result
 
-if __name__ == "__main__":
+def cli():
+    """Entry point for the installed `ble232` command."""
     try:
         sys.exit(asyncio.run(main()))
     except KeyboardInterrupt:   # Ctrl-C while looking for the Pico, before raw mode
         print()
         sys.exit(1)
+
+if __name__ == "__main__":
+    cli()
