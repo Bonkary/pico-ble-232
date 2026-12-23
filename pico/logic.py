@@ -1,7 +1,7 @@
 from constants import *
 import json
 import os
-from settings import load_settings, save_settings
+from settings import load_settings, reset_settings, save_settings
 import struct
 from machine import Timer, reset, unique_id
 from ubinascii import a2b_base64
@@ -37,6 +37,14 @@ def handle_control(cmd: str) -> str:
         return json.dumps(load_settings(DEFAULT_SETTINGS))
     if parts and parts[0] == "setsettings":
         return set_settings(cmd[len("setsettings"):].strip())
+    if parts == ["getdefaults"]:
+        return json.dumps(DEFAULT_SETTINGS)
+    if parts == ["resetsettings"]:
+        try:
+            reset_settings(DEFAULT_SETTINGS)
+        except OSError as e:
+            return f"ERROR: could not save the settings: {e}"
+        return json.dumps(DEFAULT_SETTINGS)     # the settings it now has
     if parts == ["restart"]:
         restart_soon()
         return "Restarting"

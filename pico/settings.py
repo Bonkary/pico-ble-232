@@ -43,6 +43,15 @@ def save_settings(new_values: dict, defaults: dict):
     settings.update(new_values)
     _write(settings)
 
+def reset_settings(defaults: dict):
+    """
+    Put every setting in settings.json back to its default.
+
+    Arguments:
+        defaults - Every setting with its default value.
+    """
+    _write(dict(defaults))
+
 def load_settings(defaults: dict) -> dict:
     """
     Return the settings from settings.json, with defaults for anything missing or not

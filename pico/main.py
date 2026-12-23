@@ -12,7 +12,7 @@ def run_ble_server():
     """
     marker = adapter_marker()
     bleUart = BleUart(BLE_NAME, company_id=MARKER_COMPANY_ID, manufacturer_data=marker)
-    print("Advertising as", BLE_NAME, "with marker", hexlify(marker).decode())
+    print("Connectable as:", BLE_NAME)
     stream = ClientStream()
     wasConnected = False
     LED.on()
@@ -57,6 +57,7 @@ def run_ble_server():
             sleep_ms(2)
 
 def main():
+    print("Get the ble232 terminal app at", REPO_URL)
     print("Starting Bluetooth service...")
     run_ble_server()
 

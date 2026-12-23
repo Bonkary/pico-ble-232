@@ -11,6 +11,7 @@ Usage:
     python3 pico_terminal_ble.py [name] [--baud RATE]
     python3 pico_terminal_ble.py [name] --update
     python3 pico_terminal_ble.py [name] --settings
+    python3 pico_terminal_ble.py [name] --reset
     python3 pico_terminal_ble.py --scan
     python3 pico_terminal_ble.py --default-name NAME
 
@@ -19,7 +20,8 @@ link to the PC (it keeps that speed until it restarts); without it the Pico keep
 whatever speed it has. --update (-U) updates this terminal and then the Pico's program from
 GitHub, wherever GitHub has a newer version, and exits (see update.py).
 --settings (-S) shows the Pico's settings (its name and default baud rate), lets you
-change them, and exits (see pico_settings.py). --scan (-s) lists the adapters nearby that
+change them, and exits (see pico_settings.py). --reset puts all of the Pico's settings back
+to their defaults, after asking, and exits. --scan (-s) lists the adapters nearby that
 are free to connect to, and exits. --default-name (-D) saves the name to look for when
 none is given (see terminal_config.py), and exits.
 Needs `pip install bleak`. The Bluetooth side is in pico_link.py.
@@ -342,6 +344,8 @@ def parse_args() -> argparse.Namespace:
                              "is a newer version, then exit")
     parser.add_argument("-S", "--settings", action="store_true",
                         help="view and change the Pico's settings (name, default baud rate), then exit")
+    parser.add_argument("--reset", action="store_true",
+                        help="reset all of the Pico's settings to their defaults, then exit")
     parser.add_argument("-s", "--scan", action="store_true",
                         help="list the adapters nearby that are free to connect to, then exit")
     parser.add_argument("-D", "--default-name", metavar="NAME",
@@ -349,7 +353,8 @@ def parse_args() -> argparse.Namespace:
     args = parser.parse_args()
     chosen = [flag for flag, used in (("--baud", args.baud is not None), ("--update", args.update),
                                       ("--settings", args.settings), ("--scan", args.scan),
-                                      ("--default-name", args.default_name is not None)) if used]
+                                      ("--default-name", args.default_name is not None),
+                                      ("--reset", args.reset)) if used]
     if len(chosen) > 1:
         parser.error(f"{' and '.join(chosen)} can't be used together")
     if args.baud is not None and args.baud <= 0:
@@ -426,6 +431,8 @@ async def main() -> int:
         return save_default_name(args.default_name)
     if args.settings:
         return await with_pico(args.name, pico_settings.edit_settings)
+    if args.reset:
+        return await with_pico(args.name, pico_settings.reset_settings)
     if args.update:
         picoCode = await with_pico(args.name, update.run_pico_update)
         print()

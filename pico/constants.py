@@ -5,7 +5,7 @@ from settings import load_settings
 
 # What settings.json starts out with; edit the file on the Pico to change them.
 DEFAULT_SETTINGS = {
-    "name": "PicoSerial",   # the Bluetooth name to connect to; 26 characters at most
+    "name": "BLE232",   # the Bluetooth name to connect to; 26 characters at most
     "baud": 115200,         # the serial link to the PC; match the other system
 }
 SETTINGS = load_settings(DEFAULT_SETTINGS)
@@ -24,6 +24,7 @@ RESTART_DELAY_MS = 500          # after an update, wait this long (to send the r
 # logic.py) holding the company ID, the magic bytes, the firmware version and a unit ID.
 MARKER_COMPANY_ID = 0xFFFF  # the Bluetooth SIG's ID for testing/internal use: no company's
 MARKER_MAGIC = b"B232"
+REPO_URL = "https://github.com/Bonkary/pico-ble-232"    # shown at startup: where to get the terminal app
 STREAM_BATCH_MS = 3         # wait this long after serial data arrives, to send more of it per packet
 
 ### HARDWARE ###

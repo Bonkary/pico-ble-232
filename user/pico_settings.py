@@ -113,19 +113,8 @@ async def edit_settings(ask) -> int:
               reply (None if it didn't answer).
     """
     try:
-        reply = await ask("getsettings")
-        if reply is None:
-            raise SettingsError("the Pico did not answer")
-        if reply.startswith("ERROR"):
-            raise SettingsError("the Pico's program is too old to have settings; "
-                                "update it with --update first")
-        try:
-            current = json.loads(reply)
-        except ValueError:
-            raise SettingsError(f"the Pico sent settings that could not be read: {reply}")
-
-        keys = [key for key in DESCRIPTIONS if key in current] + \
-               [key for key in current if key not in DESCRIPTIONS]
+        current = await get_settings(ask)
+        keys = menu_order(current)
         changes = await choose_changes(keys, current)
         if not changes:
             print("Nothing changed.")
@@ -137,14 +126,92 @@ async def edit_settings(ask) -> int:
         if reply.startswith("ERROR"):
             raise SettingsError(f"the Pico said: {reply}")
         print("Saved. The Pico uses the new settings after it restarts.")
-
-        answer = await ask_user("Restart the Pico now? [Y/n]: ")
-        if answer.lower() in ("", "y", "yes"):
-            await ask("restart")
-            name = changes.get("name")
-            print("The Pico is restarting." +
-                  (f" Its Bluetooth name is now '{name}': connect with that name." if name else ""))
+        await offer_restart(ask, changes.get("name"))
         return 0
     except SettingsError as e:
         print(f"Settings not changed: {e}")
+        return 1
+
+def menu_order(settings: dict) -> list:
+    """The settings' names in the order of DESCRIPTIONS, then any others."""
+    return [key for key in DESCRIPTIONS if key in settings] + \
+           [key for key in settings if key not in DESCRIPTIONS]
+
+async def get_settings(ask) -> dict:
+    """
+    Return the Pico's current settings. Raises SettingsError if it can't.
+
+    Arguments:
+        ask - As for edit_settings.
+    """
+    reply = await ask("getsettings")
+    if reply is None:
+        raise SettingsError("the Pico did not answer")
+    if reply.startswith("ERROR"):
+        raise SettingsError("the Pico's program is too old to have settings; "
+                            "update it with --update first")
+    try:
+        return json.loads(reply)
+    except ValueError:
+        raise SettingsError(f"the Pico sent settings that could not be read: {reply}")
+
+async def offer_restart(ask, new_name=None):
+    """
+    Ask whether to restart the Pico so new settings take effect, and do it if so.
+
+    Arguments:
+        ask - As for edit_settings.
+        new_name - The Pico's new Bluetooth name if it changed, to tell the user; else None.
+    """
+    answer = await ask_user("Restart the Pico now? [Y/n]: ")
+    if answer.lower() in ("", "y", "yes"):
+        await ask("restart")
+        print("The Pico is restarting." +
+              (f" Its Bluetooth name is now '{new_name}': connect with that name." if new_name else ""))
+
+async def reset_settings(ask) -> int:
+    """
+    Put all of the Pico's settings back to their defaults, after showing what will change
+    and asking to confirm. Returns the exit code for the terminal.
+
+    Arguments:
+        ask - An async function that sends a control message to the Pico and returns its
+              reply (None if it didn't answer).
+    """
+    try:
+        current = await get_settings(ask)
+        reply = await ask("getdefaults")
+        if reply is None:
+            raise SettingsError("the Pico did not answer")
+        if reply.startswith("ERROR"):
+            raise SettingsError("the Pico's program is too old to reset its settings; "
+                                "update it with --update first")
+        try:
+            defaults = json.loads(reply)
+        except ValueError:
+            raise SettingsError(f"the Pico sent defaults that could not be read: {reply}")
+
+        changing = [key for key in menu_order(defaults) if current.get(key) != defaults[key]]
+        if not changing:
+            print("The Pico's settings are already the defaults.")
+            return 0
+        width = max(len(DESCRIPTIONS.get(key, key)) for key in changing)
+        print("Resetting changes these settings back to their defaults:")
+        for key in changing:
+            print(f"  {DESCRIPTIONS.get(key, key):<{width}}  {current.get(key)}  ->  {defaults[key]}")
+        answer = await ask_user("Reset them? [y/N]: ")
+        if answer.lower() not in ("y", "yes"):
+            print("Nothing changed.")
+            return 0
+
+        reply = await ask("resetsettings")
+        if reply is None:
+            raise SettingsError("the Pico did not answer, so the settings may not have been reset")
+        if reply.startswith("ERROR"):
+            raise SettingsError(f"the Pico said: {reply}")
+        print("Reset. The Pico uses the default settings after it restarts.")
+        await offer_restart(ask, defaults["name"] if "name" in changing else None)
+        return 0
+    except SettingsError as e:
+        print(f"Settings not reset: {e}")
         return 1
